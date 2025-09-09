@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thông Điệp Quan Trọng</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts - Inter & Merriweather for a clean look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #5d45e4;
+            --accent-color: #f7a31b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1f2937, #111827);
+            color: #d1d5db;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .card {
+            font-family: 'Merriweather', serif;
+            animation: fadeIn 2s ease-out;
+        }
+
+        .text-message {
+            animation: slideIn 1s ease-out;
+        }
+
+        .glow-on-hover {
+            transition: all 0.3s ease;
+        }
+
+        .glow-on-hover:hover {
+            box-shadow: 0 0 15px var(--primary-color), 0 0 25px var(--primary-color), 0 0 40px var(--primary-color);
+            transform: translateY(-3px);
+        }
+
+        .glow-on-hover:active {
+            transform: translateY(0);
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .audio-icon {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.05);
+                opacity: 0.8;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white">
+
+    <main class="w-full max-w-4xl p-8 bg-gray-800 rounded-3xl shadow-2xl space-y-8 card">
+
+        <div class="text-center space-y-4">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600 mb-6 drop-shadow-lg">
+                Thông Điệp Quan Trọng
+            </h1>
+        </div>
+        
+        <div class="space-y-6 text-xl leading-relaxed text-gray-300 text-message">
+            <p>
+                Hôm nay ngày 28/2/2026, tôi Lê Hồng Trường tránh được việc bố Lê Tiến Phiếu ở 175 ra đi mà chỉ có con trai Lê Hồng Trường và cháu Lê Thanh Tùng bên cạnh và chưa trao được di sản về tri thức về công thức hút nguồn lực bằng tiếng Anh và tiếng Việt cho toàn thể nhân loại 18 tỷ dân, bằng cách làm livestream và chép livestream mỗi ngày.
+            </p>
+            <p>
+                Cảm ơn tiềm thức, cảm ơn tiềm thức.
+            </p>
+        </div>
+
+        <div class="flex flex-col items-center justify-center space-y-4 pt-6">
+            <button id="play-button" class="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-violet-600 to-purple-500 rounded-full shadow-lg hover:shadow-xl transform transition-transform duration-300 hover:scale-105 active:scale-95 focus:outline-none focus:ring-4 focus:ring-purple-400 glow-on-hover">
+                <svg id="play-icon" class="w-6 h-6 text-white audio-icon" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <svg id="loading-icon" class="animate-spin w-6 h-6 text-white hidden" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span id="button-text" class="text-lg font-semibold text-white">Phát Âm</span>
+            </button>
+            <div id="status-message" class="text-sm font-light text-gray-400"></div>
+        </div>
+        
+    </main>
+
+    <script>
+        const playButton = document.getElementById('play-button');
+        const playIcon = document.getElementById('play-icon');
+        const loadingIcon = document.getElementById('loading-icon');
+        const buttonText = document.getElementById('button-text');
+        const statusMessage = document.getElementById('status-message');
+        const messageToRead = document.querySelector('.space-y-6').innerText.trim();
+
+        // Helper function to convert base64 to ArrayBuffer
+        function base64ToArrayBuffer(base64) {
+            const binary_string = window.atob(base64);
+            const len = binary_string.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary_string.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // Helper function to convert PCM audio data to a WAV Blob
+        function pcmToWav(pcmData, sampleRate) {
+            const pcm16 = new Int16Array(pcmData);
+            const buffer = new ArrayBuffer(44 + pcm16.length * 2);
+            const view = new DataView(buffer);
+            
+            // WAV header
+            let offset = 0;
+            const writeString = (str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset++, str.charCodeAt(i));
+                }
+            };
+            const writeUint32 = (val) => {
+                view.setUint32(offset, val, true);
+                offset += 4;
+            };
+            const writeUint16 = (val) => {
+                view.setUint16(offset, val, true);
+                offset += 2;
+            };
+
+            writeString('RIFF');
+            writeUint32(36 + pcm16.length * 2);
+            writeString('WAVE');
+            writeString('fmt ');
+            writeUint32(16);
+            writeUint16(1); // PCM format
+            writeUint16(1); // Mono
+            writeUint32(sampleRate);
+            writeUint32(sampleRate * 2); // Byte rate
+            writeUint16(2); // Block align
+            writeUint16(16); // Bits per sample
+            writeString('data');
+            writeUint32(pcm16.length * 2);
+
+            // Write PCM data
+            for (let i = 0; i < pcm16.length; i++) {
+                view.setInt16(offset, pcm16[i], true);
+                offset += 2;
+            }
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        async function playAudio() {
+            // Check if audio is already playing or loading
+            if (playButton.classList.contains('cursor-not-allowed')) {
+                return;
+            }
+
+            // Show loading state
+            playButton.classList.add('cursor-not-allowed', 'opacity-75');
+            playIcon.classList.add('hidden');
+            loadingIcon.classList.remove('hidden');
+            buttonText.textContent = 'Đang tải...';
+            statusMessage.textContent = 'Đang tạo âm thanh từ AI...';
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: messageToRead }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: "Iapetus" } // A clear and friendly voice
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            // This is a placeholder API key that will be provided at runtime.
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            try {
+                let response;
+                let retries = 0;
+                const maxRetries = 5;
+                const baseDelay = 1000;
+
+                while (retries < maxRetries) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        break;
+                    } else if (response.status === 429) { // Too many requests
+                        const delay = Math.pow(2, retries) * baseDelay + Math.random() * baseDelay;
+                        console.warn(`Rate limit exceeded. Retrying in ${delay / 1000}s...`);
+                        await new Promise(res => setTimeout(res, delay));
+                        retries++;
+                    } else {
+                        throw new Error(`API error: ${response.status} ${response.statusText}`);
+                    }
+                }
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch audio after multiple retries.');
+                }
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/L16")) {
+                    statusMessage.textContent = 'Đang xử lý âm thanh...';
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 16000;
+                    
+                    const pcmArrayBuffer = base64ToArrayBuffer(audioData);
+                    const audioBlob = pcmToWav(pcmArrayBuffer, sampleRate);
+                    const audioUrl = URL.createObjectURL(audioBlob);
+                    
+                    const audio = new Audio(audioUrl);
+                    audio.onended = () => {
+                        // Reset button state when audio finishes
+                        playButton.classList.remove('cursor-not-allowed', 'opacity-75');
+                        playIcon.classList.remove('hidden');
+                        loadingIcon.classList.add('hidden');
+                        buttonText.textContent = 'Phát Âm';
+                        statusMessage.textContent = '';
+                    };
+                    audio.play();
+                    statusMessage.textContent = 'Đang phát...';
+                } else {
+                    throw new Error('Invalid audio data received from the API.');
+                }
+            } catch (error) {
+                console.error('Lỗi khi phát âm thanh:', error);
+                statusMessage.textContent = 'Lỗi: Không thể phát âm thanh.';
+                // Reset button state
+                playButton.classList.remove('cursor-not-allowed', 'opacity-75');
+                playIcon.classList.remove('hidden');
+                loadingIcon.classList.add('hidden');
+                buttonText.textContent = 'Phát Âm';
+            }
+        }
+
+        playButton.addEventListener('click', playAudio);
+    </script>
+</body>
+</html>
